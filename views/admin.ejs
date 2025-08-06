@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Artis Admin Panel - Form Submissions</title>
+  <style>
+    body { font-family: Arial; padding: 20px; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; }
+    th { background: #f4f4f4; }
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 15px;
+    }
+    .filters select,
+    .filters input[type="text"] {
+      padding: 5px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Form Submissions</h2>
+
+  <div class="filters">
+    <select id="filterFormName">
+      <option value="">All Form Names</option>
+      <% [...new Set(submissions.map(sub => sub.form_name).filter(Boolean))].forEach(form => { %>
+        <option value="<%= form %>"><%= form %></option>
+      <% }) %>
+    </select>
+
+    <select id="filterCollections">
+      <option value="">All Collections</option>
+      <% [...new Set(submissions.map(sub => sub.collections).filter(Boolean))].forEach(col => { %>
+        <option value="<%= col %>"><%= col %></option>
+      <% }) %>
+    </select>
+
+    <select id="filterState">
+      <option value="">All States</option>
+      <% [...new Set(submissions.map(sub => sub.state).filter(Boolean))].forEach(state => { %>
+        <option value="<%= state %>"><%= state %></option>
+      <% }) %>
+    </select>
+
+    <select id="filterRegion">
+      <option value="">All Regions</option>
+      <% [...new Set(submissions.map(sub => sub.region).filter(Boolean))].forEach(region => { %>
+        <option value="<%= region %>"><%= region %></option>
+      <% }) %>
+    </select>
+
+    <select id="filterSubject">
+      <option value="">All Subjects</option>
+      <% [...new Set(submissions.map(sub => sub.subject).filter(Boolean))].forEach(subject => { %>
+        <option value="<%= subject %>"><%= subject %></option>
+      <% }) %>
+    </select>
+
+    <input type="text" id="searchInput" placeholder="Search Name, Email, Phone, City" style="flex:1" />
+  </div>
+
+  <table id="submissionTable">
+    <thead>
+      <tr>
+        <th>Full Name</th>
+        <th>Email</th>
+        <th>Phone</th>
+        <th>Region</th>
+        <th>State</th>
+        <th>City</th>
+        <th>Collections</th>
+        <th>Product</th>
+        <th>Form Name</th>
+        <th>Subject</th>
+        <th>Message</th>
+        <th>Submitted At</th>
+      </tr>
+    </thead>
+    <tbody>
+      <% submissions.forEach(sub => { %>
+        <tr>
+          <td><%= sub.name %></td>
+          <td><%= sub.email %></td>
+          <td><%= sub.phone %></td>
+          <td><%= sub.region %></td>
+          <td><%= sub.state %></td>
+          <td><%= sub.city %></td>
+          <td><%= sub.collections %></td>
+          <td><%= sub.product %></td>
+          <td><%= sub.form_name %></td>
+          <td><%= sub.subject %></td>
+          <td><%= sub.message %></td>
+          <td><%= new Date(sub.submitted_at).toLocaleString() %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+
+
+  <script>
+  const filters = {
+    form_name: document.getElementById('filterFormName'),
+    collections: document.getElementById('filterCollections'),
+    state: document.getElementById('filterState'),
+    region: document.getElementById('filterRegion'),
+    subject: document.getElementById('filterSubject'),
+    search: document.getElementById('searchInput'),
+  };
+
+  const tableBody = document.querySelector('#submissionTable tbody');
+  const allRows = Array.from(tableBody.querySelectorAll('tr'));
+  const rowsPerPage = 10;
+  let currentPage = 1;
+
+  const paginationContainer = document.createElement('div');
+  paginationContainer.style.marginTop = '20px';
+  paginationContainer.style.display = 'flex';
+  paginationContainer.style.flexWrap = 'wrap';
+  paginationContainer.style.alignItems = 'center';
+  paginationContainer.style.gap = '8px';
+  document.body.appendChild(paginationContainer);
+
+  const getFilteredRows = () => {
+    const formName = filters.form_name?.value.toLowerCase() || '';
+    const collections = filters.collections?.value.toLowerCase() || '';
+    const state = filters.state?.value.toLowerCase() || '';
+    const region = filters.region?.value.toLowerCase() || '';
+    const subject = filters.subject?.value.toLowerCase() || '';
+    const search = filters.search?.value.toLowerCase() || '';
+
+    return allRows.filter(row => {
+      const cells = row.getElementsByTagName('td');
+      const [name, email, phone, rowRegion, rowState, city, rowCollections, , rowFormName, rowSubject] = [
+        cells[0], cells[1], cells[2], cells[3], cells[4], cells[5], cells[6], cells[7], cells[8], cells[9]
+      ].map(cell => (cell.textContent || '').toLowerCase());
+
+      const matchesSearch = [name, email, phone, city].some(field => field.includes(search));
+      const matchesFilters =
+        (!formName || formName === rowFormName) &&
+        (!collections || collections === rowCollections) &&
+        (!state || state === rowState) &&
+        (!region || region === rowRegion) &&
+        (!subject || subject === rowSubject);
+
+      return matchesSearch && matchesFilters;
+    });
+  };
+
+  const renderTable = () => {
+    const filtered = getFilteredRows();
+    const totalPages = Math.ceil(filtered.length / rowsPerPage) || 1;
+    currentPage = Math.min(Math.max(currentPage, 1), totalPages);
+
+    tableBody.innerHTML = '';
+    const start = (currentPage - 1) * rowsPerPage;
+    const visibleRows = filtered.slice(start, start + rowsPerPage);
+    visibleRows.forEach(row => tableBody.appendChild(row));
+
+    renderPagination(totalPages);
+  };
+
+  const renderPagination = (totalPages) => {
+    paginationContainer.innerHTML = '';
+
+    const createBtn = (text, page, disabled = false) => {
+      const btn = document.createElement('button');
+      btn.textContent = text;
+      btn.disabled = disabled;
+      btn.style.padding = '5px 10px';
+      btn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+      btn.style.fontWeight = page === currentPage ? 'bold' : 'normal';
+      btn.onclick = () => {
+        currentPage = page;
+        renderTable();
+      };
+      paginationContainer.appendChild(btn);
+    };
+
+    // Previous
+    createBtn('« Prev', currentPage - 1, currentPage === 1);
+
+    // Page numbers (1,2,3,...)
+    for (let i = 1; i <= totalPages; i++) {
+      createBtn(i, i);
+    }
+
+    // Next
+    createBtn('Next »', currentPage + 1, currentPage === totalPages);
+  };
+
+  // Trigger pagination on filter change
+  Object.values(filters).forEach(el => {
+    if (el) el.addEventListener('input', () => {
+      currentPage = 1;
+      renderTable();
+    });
+  });
+
+  renderTable();
+</script>
+
+</body>
+</html>
